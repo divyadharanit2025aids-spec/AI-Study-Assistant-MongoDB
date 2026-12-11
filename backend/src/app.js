@@ -11,6 +11,9 @@ const {
   makeQuiz
 } = require('./services/assistant');
 
+const Material = require('./models/Material');
+const materialRoutes = require('./routes/materialRoutes');
+
 const app = express();
 
 const upload = multer({
@@ -41,6 +44,9 @@ app.use(
 
 app.use(express.json({ limit: '2mb' }));
 
+// MongoDB Material CRUD Routes
+app.use('/api/materials', materialRoutes);
+
 // Health check
 app.get('/api/health', (_q, res) => {
   res.json({
@@ -50,7 +56,7 @@ app.get('/api/health', (_q, res) => {
   });
 });
 
-// Upload study material
+// Upload study material and save in MongoDB
 app.post('/api/materials/upload', upload.single('material'), async (req, res) => {
   if (!req.file) {
     return res.status(400).json({
@@ -78,14 +84,24 @@ app.post('/api/materials/upload', upload.single('material'), async (req, res) =>
       text = text.slice(0, 30000);
     }
 
+    const savedMaterial = await Material.create({
+      title: path.basename(req.file.originalname, ext),
+      content: text,
+      fileName: req.file.originalname
+    });
+
     res.json({
       filename: req.file.originalname,
       text,
-      characters: text.length
+      characters: text.length,
+      materialId: savedMaterial._id,
+      message: 'Material uploaded and saved successfully'
     });
   } catch (error) {
+    console.error('Material upload error:', error);
+
     res.status(400).json({
-      error: 'Could not read this file. Try a text-based PDF, TXT or MD file.'
+      error: 'Could not read or save this file. Try again.'
     });
   }
 });
